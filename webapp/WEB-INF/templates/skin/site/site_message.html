@@ -1,0 +1,73 @@
+<#assign messageClass = 'alert alert-info' />
+<#if message.type = 0 >
+	<#assign messageTitle='#i18n{portal.util.message.titleWarning}' />
+	<#assign messageClass = 'alert alert-info' />
+	<#assign messageIconClass = 'ti ti-info-circle' />
+<#elseif message.type = 1 >
+	<#assign messageTitle='#i18n{portal.util.message.titleWarning}' />
+	<#assign messageClass = 'alert alert-warning' />
+	<#assign messageIconClass = 'ti ti-help-circle' />
+<#elseif message.type = 2 >
+	<#assign messageClass = 'alert alert-danger' />
+	<#assign messageTitle='#i18n{portal.util.message.titleError}' />
+	<#assign messageIconClass = 'ti ti-alert-circle' />
+<#elseif message.type = 3 >
+	<#assign messageTitle='#i18n{portal.util.message.titleWarning}' />
+	<#assign messageClass = 'alert alert-warning' />
+	<#assign messageIconClass = 'ti ti-alert-triangle' />
+<#elseif message.type = 4 >
+	<#assign messageTitle='#i18n{portal.util.message.titleConfirmation}' />
+	<#assign messageClass = 'alert alert-success' />
+	<#assign messageIconClass = 'ti ti-circle-check' />
+<#elseif message.type = 5 >
+	<#assign messageClass = 'alert alert-danger' />
+	<#assign messageTitle='#i18n{portal.util.message.titleStop}' />
+	<#assign messageIconClass = 'ti ti-alert-circle' />
+<#else>
+	<#assign messageTitle='#i18n{portal.util.message.titleQuestion}' />
+	<#assign messageClass = 'alert alert-info' />
+	<#assign messageIconClass = 'ti ti-help-circle' />
+</#if>
+
+<div class="container" style="max-width:28rem">
+	<div class="card">
+		<div class="card-body p-4">
+			<div class="text-center mb-4">
+				<a href="jsp/site/Portal.jsp">
+					<img src="images/platform.svg" alt="Lutece AI platform" height="28">
+				</a>
+			</div>
+
+			<div class="text-center mb-4">
+				<p>${text}</p>
+			</div>
+
+			<div class="d-flex gap-2 justify-content-center mt-4">
+				<#if list_parameters?exists><#assign keys = list_parameters?keys></#if>
+				<#if url?has_content>
+					<form method="post" action="${url!}" target="${target!}" class="d-inline">
+						<#if list_parameters?exists><#list keys as key><input type="hidden" name="${key}" value="${list_parameters[key]}" /></#list></#if>
+						<button type="submit" class="btn btn-primary">
+							<i class="ti ti-check me-1"></i>#i18n{portal.util.labelValidate}
+						</button>
+					</form>
+				</#if>
+
+				<#if cancel_button != 0>
+					<#if back_url?has_content>
+						<form method="post" action="${back_url}" class="d-inline">
+							<#if list_parameters?exists><#list keys as key><input type="hidden" name="${key}" value="${list_parameters[key]}" ></#list></#if>
+							<button type="submit" name="cancel" class="btn btn-outline-secondary">
+								<i class="ti ti-x me-1"></i><#if cancel_button = 1>#i18n{portal.util.labelBack}<#elseif cancel_button = 2>#i18n{portal.util.labelCancel}</#if>
+							</button>
+						</form>
+					<#else>
+						<button type="button" class="btn btn-outline-secondary" onclick="window.history.back();">
+							<i class="ti ti-x me-1"></i><#if cancel_button = 1>#i18n{portal.util.labelBack}<#elseif cancel_button = 2>#i18n{portal.util.labelCancel}</#if>
+						</button>
+					</#if>
+				</#if>
+			</div>
+		</div>
+	</div>
+</div>

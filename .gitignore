@@ -1,0 +1,16 @@
+target/
+ant/
+*.iml
+.idea/
+.classpath
+.project
+.settings/
+src/main/liberty/config/configDropins/overrides/
+.env
+.claude/
+CLAUDE.md
+.vscode/
+
+# Local Docker Compose overrides (dev-only, not part of the published stack)
+docker-compose.override.yml
+docker-compose.override.yaml

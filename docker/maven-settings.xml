@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Maven settings for the `webapp-build` compose service.
+     Lutece artifacts (parent poms, lutece-maven-plugin, releases, snapshots) are NOT
+     on Maven Central — this makes the build work in a pristine container. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+    <profiles>
+        <profile>
+            <id>lutece</id>
+            <repositories>
+                <repository>
+                    <id>lutece</id>
+                    <url>https://dev.lutece.paris.fr/maven_repository</url>
+                </repository>
+                <repository>
+                    <id>luteceSnapshot</id>
+                    <url>https://dev.lutece.paris.fr/snapshot_repository</url>
+                    <releases><enabled>false</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                </repository>
+            </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>lutece</id>
+                    <url>https://dev.lutece.paris.fr/maven_repository</url>
+                </pluginRepository>
+                <pluginRepository>
+                    <id>luteceSnapshot</id>
+                    <url>https://dev.lutece.paris.fr/snapshot_repository</url>
+                    <releases><enabled>false</enabled></releases>
+                    <snapshots><enabled>true</enabled></snapshots>
+                </pluginRepository>
+            </pluginRepositories>
+        </profile>
+    </profiles>
+    <activeProfiles>
+        <activeProfile>lutece</activeProfile>
+    </activeProfiles>
+</settings>

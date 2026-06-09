@@ -1,0 +1,165 @@
+<div class="py-5 text-center">
+    <h1 class="mb-3">#i18n{module.mylutece.database.xpage.create_account.pageTitle}</h1>
+    <p class="lead text-secondary mb-4">Cr&eacute;ez votre compte pour acc&eacute;der &agrave; toutes les fonctionnalit&eacute;s</p>
+
+    <div class="mx-auto" style="max-width:24rem">
+        <div class="card">
+            <div class="card-body">
+                <#if error_code?has_content >
+                    <#assign typeClass = " is-invalid" />
+                    <#if error_code = "error_mandatory_fields">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.account.errorMandatoryFields}</div>
+                    <#if !(user.login?has_content)><#assign classLogin = typeClass /></#if>
+                    <#if !(user.password?has_content)><#assign classPassword = typeClass /></#if>
+                    <#if !(user.confirmation?has_content)><#assign classConfirmation = typeClass /></#if>
+                    <#if !(user.lastName?has_content)><#assign classLastName = typeClass /></#if>
+                    <#if !(user.firstName?has_content)><#assign classFirstName = typeClass /></#if>
+                    <#if !(user.email?has_content)><#assign classEmail = typeClass /></#if>
+                    </#if>
+                    <#if error_code = "error_confirmation_password">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.account.errorConfirmation}</div>
+                    <#assign classPassword = typeClass />
+                    <#assign classConfirmation = typeClass />
+                    </#if>
+                    <#if error_code = "error_login_already_exists">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.create_account.errorLogin}</div>
+                    <#assign classLogin = typeClass />
+                    </#if>
+                    <#if error_code = "error_syntax_email">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.account.errorBadEmail}</div>
+                    <#assign classEmail = typeClass />
+                    </#if>
+                    <#if error_code = "error_sending_email">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.account.errorSendingEmail}</div>
+                    </#if>
+                    <#if error_code = "error_captcha">
+                    <div class="alert alert-danger mb-3">#i18n{module.mylutece.database.message.create_account.errorCaptcha}</div>
+                    </#if>
+                    <#if error_code = "password_minimum_length">
+                    <div class="alert alert-danger mb-3">${password_minimum_length!}</div>
+                    <#assign classPassword = typeClass />
+                    <#assign classConfirmation = typeClass />
+                    </#if>
+                    <#if error_code = "password_format">
+                    <div class="alert alert-danger mb-3">${password_format_message!}</div>
+                    <#assign classPassword = typeClass />
+                    <#assign classConfirmation = typeClass />
+                    </#if>
+                </#if>
+
+                <#if action_successful?has_content>
+                    <form role="form" id="createAccount" name="createAccount" action="${action_successful}" method="post">
+                        <div class="text-center mb-4">
+                            <i class="ti ti-circle-check fs-1 text-success"></i>
+                            <p class="fs-5 mt-3">#i18n{module.mylutece.database.message.create_account.success}</p>
+                        </div>
+                        <button class="btn btn-primary w-100" id="button-return" type="submit" name="BtnBack" value="#i18n{module.mylutece.database.xpage.account.btnBack}">
+                            #i18n{module.mylutece.database.xpage.account.btnBack}
+                        </button>
+                    </form>
+                <#elseif action_validation_email?has_content>
+                    <form id="createAccount" name="createAccount" action="${action_validation_email}" method="post">
+                        <div class="text-center mb-4">
+                            <i class="ti ti-mail fs-1 text-primary"></i>
+                            <p class="fs-5 mt-3">#i18n{module.mylutece.database.message.create_account.validation.email}</p>
+                        </div>
+                        <button class="btn btn-primary w-100" id="button-return" type="submit" name="BtnBack" value="#i18n{module.mylutece.database.xpage.account.btnBack}">
+                            #i18n{module.mylutece.database.xpage.account.btnBack}
+                        </button>
+                    </form>
+                <#elseif action_validation_success?has_content>
+                    <form id="createAccount" name="createAccount" action="${action_validation_success}" method="post">
+                        <div class="text-center mb-4">
+                            <i class="ti ti-circle-check fs-1 text-success"></i>
+                            <p class="fs-5 mt-3">#i18n{module.mylutece.database.message.create_account.validation.success}</p>
+                        </div>
+                        <button class="btn btn-primary w-100" id="button-return" type="submit" name="BtnBack" value="#i18n{module.mylutece.database.xpage.account.btnBack}">
+                            #i18n{module.mylutece.database.xpage.account.btnBack}
+                        </button>
+                    </form>
+                <#else>
+                    <form id="createAccount" name="createAccount" action="jsp/site/plugins/mylutece/modules/database/DoCreateAccount.jsp" method="post" class="text-start">
+                        <input type="hidden" name="plugin_name" value="${plugin_name}">
+
+                        <#if show_input_login>
+                        <div class="mb-3">
+                            <label for="login" class="form-label">#i18n{module.mylutece.database.xpage.create_account.login} *</label>
+                            <input class="form-control${classLogin!}" type="text" id="login" name="login" maxlength="100" value="${(user.login)!}" />
+                        </div>
+                        </#if>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">#i18n{module.mylutece.database.xpage.create_account.eMail} *</label>
+                            <input class="form-control${classEmail!}" type="text" id="email" name="email" maxlength="100" value="${(user.email)!}" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="first_name" class="form-label">#i18n{module.mylutece.database.xpage.create_account.firstName} *</label>
+                            <input class="form-control${classFirstName!}" type="text" id="first_name" name="first_name" maxlength="100" value="${(user.firstName)!}" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="last_name" class="form-label">#i18n{module.mylutece.database.xpage.create_account.lastName} *</label>
+                            <input class="form-control${classLastName!}" type="text" id="last_name" name="last_name" maxlength="100" value="${(user.lastName)!}" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">#i18n{module.mylutece.database.xpage.create_account.password} *</label>
+                            <div class="input-group">
+                                <input class="form-control${classPassword!}" type="password" id="password" name="password" maxlength="100" value="" />
+                                <button class="btn btn-outline-secondary" type="button" id="lutece-password-toggler" title="Afficher / masquer"><i class="ti ti-eye"></i></button>
+                                <button class="btn btn-outline-secondary" type="button" id="generate_password" title="G&eacute;n&eacute;rer"><i class="ti ti-refresh"></i></button>
+                            </div>
+                            <div class="mt-1">
+                                <small id="status" class="text-secondary">#i18n{portal.users.create_user.passwordComplexity}</small>
+                                <div class="progress mt-1" style="height:8px">
+                                    <div id="progress_bar_first_password" class="progress-bar bg-danger" role="progressbar" style="width:0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="confirmation" class="form-label">#i18n{module.mylutece.database.xpage.create_account.confirmation} *</label>
+                            <input class="form-control${classConfirmation!}" type="password" id="confirmation" name="confirmation_password" maxlength="100" value="" />
+                        </div>
+
+                        <#if jcaptcha?exists>
+                        <div class="mb-3">${jcaptcha}</div>
+                        </#if>
+
+                        <div class="d-flex gap-2 justify-content-center">
+                            <button class="btn btn-primary" id="button-subscribe" type="submit" name="createAccountBtn">
+                                <i class="ti ti-user-check me-1"></i>#i18n{module.mylutece.database.xpage.create_account.btnCreateAccount}
+                            </button>
+                            <button class="btn btn-outline-secondary" id="button-return" type="button" name="back" onclick="history.back()">
+                                <i class="ti ti-arrow-left me-1"></i>#i18n{module.mylutece.database.xpage.account.btnBack}
+                            </button>
+                        </div>
+                    </form>
+                </#if>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { LutecePassword } from './themes/shared/modules/lutecePassword.js';
+const password = new LutecePassword();
+const generator = document.getElementById('generate_password');
+const newPassword = document.getElementById('password');
+const confirmNewPassword = document.getElementById('confirmation');
+const progressBar = document.getElementById('progress_bar_first_password');
+
+generator.addEventListener('click', (e) => {
+    e.preventDefault()
+    const newPassValue = password.generatePassword();
+    newPassword.value = newPassValue
+    confirmNewPassword.value = newPassValue
+    newPassword.dispatchEvent(new Event('input'));
+});
+
+password.passwordInput = '#password'
+password.progressBar = '#progress_bar_first_password'
+password.initPassToggler( );
+password.getComplexity( );
+</script>

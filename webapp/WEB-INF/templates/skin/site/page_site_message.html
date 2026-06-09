@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="${user_context_language!'fr'}" data-bs-theme="auto">
+<head>
+<script>(()=>{const s=localStorage.getItem('theme');const t=s||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-bs-theme',s==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):t)})();</script>
+<base href="${base_url}">
+<title>Confirmation</title>
+<meta charset="${encoding!'UTF-8'}">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="shortcut icon" type="image/x-icon" href="favicon.svg"/>
+<link href="css/tabler-icons.min.css" rel="stylesheet">
+<link href="css/macroui.css" rel="stylesheet">
+</head>
+<body class="d-flex align-items-center min-vh-100 p-4">
+${page_content}
+</body>
+</html>

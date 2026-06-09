@@ -1,0 +1,374 @@
+# =============================================================================
+# Lutece AI platform demo stack — `docker compose up` boots:
+#   * MariaDB         (Lutece DB)
+#   * (schema created at Liberty startup by plugin-liquibase — no more ant db-init)
+#   * db-patch        (one-shot — neutralizes seeded admin password expiry)
+#   * Elasticsearch   (RAG vector store)
+#   * otel-collector  (receives OTLP traces, forwards to Jaeger)
+#   * Jaeger          (trace UI on :16686)
+#   * Liberty         (Lutece site on :9090)
+#
+# Lutece site URL : http://localhost:9090/lutece/
+# Admin (after seed) : admin / adminadmin
+# Jaeger UI : http://localhost:16686
+#
+# Provider credentials (Azure endpoints + API keys) are read from the `.env`
+# file next to this compose file — copy `.env.example` to `.env` and fill in
+# your own values. Without them the stack boots, but the seeded demo
+# providers point to placeholder endpoints (configure real ones in the BO).
+# =============================================================================
+
+services:
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: lutece
+      MARIADB_USER: lutece
+      MARIADB_PASSWORD: lutece
+      MARIADB_ROOT_PASSWORD: root
+    command:
+      - --innodb-default-row-format=DYNAMIC
+      - --innodb-large-prefix=ON
+      - --innodb-file-per-table=ON
+      - --max-connections=250
+    ports:
+      - "3307:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # Functional seed (admin, roles, Azure providers, demos). Runs AFTER liberty:
+  # the schema is created at startup by plugin-liquibase (classpath changelogs),
+  # no ant at all — the database keeps the server defaults (utf8mb4 + InnoDB).
+  db-patch:
+    image: mariadb:11
+    depends_on:
+      liberty:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mariadb -h mariadb -ulutece -plutece lutece <<'SQL'
+          -- 1. BO admin → password adminadmin01, super-admin, never expires
+          UPDATE core_admin_user
+            SET password = 'PLAINTEXT:adminadmin01',
+                reset_password = 0,
+                password_max_valid_date = DATE_ADD(NOW(), INTERVAL 10 YEAR),
+                status = 0
+            WHERE access_code = 'admin';
+
+          -- Neutralize password expiry for the other seeded users (lutece, redac, valid)
+          UPDATE core_admin_user
+            SET reset_password = 0,
+                password_max_valid_date = DATE_ADD(NOW(), INTERVAL 10 YEAR)
+            WHERE access_code IN ('lutece','redac','valid');
+
+          -- 2. Grant admin every declared role (table uses role_key as PK column name)
+          DELETE FROM core_user_role WHERE id_user = (SELECT id_user FROM core_admin_user WHERE access_code = 'admin');
+          INSERT IGNORE INTO core_user_role (id_user, role_key)
+            SELECT (SELECT id_user FROM core_admin_user WHERE access_code = 'admin'), role_key FROM core_admin_role;
+
+          -- 3. Grant admin every declared right
+          DELETE FROM core_user_right WHERE id_user = (SELECT id_user FROM core_admin_user WHERE access_code = 'admin');
+          INSERT IGNORE INTO core_user_right (id_user, id_right)
+            SELECT (SELECT id_user FROM core_admin_user WHERE access_code = 'admin'), id_right FROM core_admin_right;
+
+          -- 4. Enable FO security + authentication globally so MyLutece is wired up
+          INSERT IGNORE INTO core_datastore (entity_key, entity_value) VALUES
+            ('core.portal.security.enable',     'true'),
+            ('core.portal.authentication.required', 'false');
+
+          -- 5. Seed mylutece-database FO test user (test / testtest), active, all roles
+          -- mylutece_database_user has no AUTO_INCREMENT — assign MAX+1 ourselves
+          INSERT IGNORE INTO mylutece_database_user
+            (mylutece_database_user_id, login, password, name_given, name_family, email, is_active, reset_password)
+            SELECT COALESCE(MAX(mylutece_database_user_id),0)+1, 'test', 'PLAINTEXT:testtest', 'Test', 'User', 'test@local', 1, 0
+            FROM mylutece_database_user
+            WHERE NOT EXISTS (SELECT 1 FROM mylutece_database_user WHERE login = 'test');
+
+          DELETE FROM mylutece_database_user_role
+            WHERE mylutece_database_user_id = (SELECT mylutece_database_user_id FROM mylutece_database_user WHERE login = 'test');
+          INSERT IGNORE INTO mylutece_database_user_role (mylutece_database_user_id, role_key)
+            SELECT (SELECT mylutece_database_user_id FROM mylutece_database_user WHERE login = 'test'), role_key FROM core_admin_role;
+
+          -- 5b. Create a dedicated 'platform_admin' role wired to every plugin-platform RBAC
+          -- (BOT, DATASET, DECISION_TREE, MODEL, PIPELINE, VISION, PLATFORM_CLIENT, PLATFORM_OBSERVABILITY)
+          -- with wildcard resource_id and wildcard permission. Attached to both BO admin and FO test.
+          INSERT INTO core_admin_role (role_key, role_description)
+            VALUES ('platform_admin', 'Lutece AI platform — full admin on every resource type')
+            ON DUPLICATE KEY UPDATE role_description = VALUES(role_description);
+
+          DELETE FROM core_admin_role_resource WHERE role_key = 'platform_admin';
+          INSERT INTO core_admin_role_resource (role_key, resource_type, resource_id, permission) VALUES
+            ('platform_admin', 'BOT',                    '*', '*'),
+            ('platform_admin', 'DATASET',                '*', '*'),
+            ('platform_admin', 'DECISION_TREE',          '*', '*'),
+            ('platform_admin', 'MODEL',                  '*', '*'),
+            ('platform_admin', 'PIPELINE',               '*', '*'),
+            ('platform_admin', 'VISION',                 '*', '*'),
+            ('platform_admin', 'PLATFORM_CLIENT',        '*', '*'),
+            ('platform_admin', 'PLATFORM_OBSERVABILITY', '*', '*');
+
+          -- Attach to FO test (mylutece-database) — required for FO RBAC checks
+          INSERT IGNORE INTO mylutece_database_user_role (mylutece_database_user_id, role_key)
+            VALUES ((SELECT mylutece_database_user_id FROM mylutece_database_user WHERE login = 'test'), 'platform_admin');
+
+          -- Attach to BO admin too (admin already gets all roles via §2 above but keep it explicit)
+          INSERT IGNORE INTO core_user_role (id_user, role_key)
+            VALUES ((SELECT id_user FROM core_admin_user WHERE access_code = 'admin'), 'platform_admin');
+
+          -- 6. Seed default Azure providers (idempotent — keyed on provider_name).
+          --    Azure requires deployment_api_version (serviceVersion) and deployment_name (the Azure deployment).
+          INSERT INTO platform_provider
+            (provider_name, provider_description, provider_type, provider_vendor,
+             deployment_name, deployment_model_name, deployment_endpoint, deployment_api_version, deployment_api_key,
+             token_input_price_1m, token_output_price_1m, document_analysis_price_1000_pages)
+            SELECT * FROM (SELECT
+             'Claude Haiku Azure (default LLM)' AS provider_name,
+             'Azure-hosted Claude Haiku 4.5 — chat/instruct' AS provider_description,
+             'llm' AS provider_type, 'anthropic' AS provider_vendor,
+             'claude-haiku-4-5' AS deployment_name,
+             'claude-haiku-4-5' AS deployment_model_name,
+             '${AZURE_LLM_ENDPOINT:-https://your-resource.services.ai.azure.com/anthropic/v1/}' AS deployment_endpoint,
+             '2023-06-01' AS deployment_api_version,
+             '${AZURE_LLM_API_KEY:-changeme}' AS deployment_api_key,
+             1.00 AS token_input_price_1m, 5.00 AS token_output_price_1m, 1.50 AS document_analysis_price_1000_pages
+            ) AS t
+            WHERE NOT EXISTS (SELECT 1 FROM platform_provider WHERE provider_name = 'Claude Haiku Azure (default LLM)');
+
+          INSERT INTO platform_provider
+            (provider_name, provider_description, provider_type, provider_vendor,
+             deployment_name, deployment_model_name, deployment_endpoint, deployment_api_version, deployment_api_key,
+             token_input_price_1m, token_output_price_1m, document_analysis_price_1000_pages)
+            SELECT * FROM (SELECT
+             'Azure Embed ada-002 (default embeddings)' AS provider_name,
+             'Azure OpenAI text-embedding-ada-002 — text embeddings' AS provider_description,
+             'embedding' AS provider_type, 'azure_openai' AS provider_vendor,
+             'text-embedding-ada-002' AS deployment_name,
+             'text-embedding-ada-002' AS deployment_model_name,
+             '${AZURE_EMBED_ENDPOINT:-https://your-resource.openai.azure.com/}' AS deployment_endpoint,
+             '2023-05-15' AS deployment_api_version,
+             '${AZURE_EMBED_API_KEY:-changeme}' AS deployment_api_key,
+             0.088 AS token_input_price_1m, 0.088 AS token_output_price_1m, 0.00 AS document_analysis_price_1000_pages
+            ) AS t
+            WHERE NOT EXISTS (SELECT 1 FROM platform_provider WHERE provider_name = 'Azure Embed ada-002 (default embeddings)');
+
+          -- 7. Demo Client (cleartext api key `pk_test_demo_client_key_change_me`, sent as X-Client-Code).
+          --    The stored code is its SHA-256 hash (hash-at-rest): the platform never stores the key itself.
+          INSERT INTO platform_client (name, code, description, active)
+            SELECT 'demo', '11003e0e0c9a5b8f9f46c7ab241d7e04ef85b57c1dd6f8f9b4d55a252efe703a', 'Demo client (auto-seeded)', 1
+            WHERE NOT EXISTS (SELECT 1 FROM platform_client WHERE code = '11003e0e0c9a5b8f9f46c7ab241d7e04ef85b57c1dd6f8f9b4d55a252efe703a');
+
+          SET @demo_client_id = (SELECT id FROM platform_client WHERE code = '11003e0e0c9a5b8f9f46c7ab241d7e04ef85b57c1dd6f8f9b4d55a252efe703a');
+          SET @llm_provider_id = (SELECT provider_id FROM platform_provider WHERE provider_name = 'Claude Haiku Azure (default LLM)');
+          SET @embed_provider_id = (SELECT provider_id FROM platform_provider WHERE provider_name = 'Azure Embed ada-002 (default embeddings)');
+
+          -- 8. Demo Bot — chat-only, wired to Azure LLM + embedding providers.
+          INSERT INTO platform_bot
+            (bot_name, bot_description, bot_system_prompt, welcome_message,
+             client_id, llm_provider_id, embed_provider_id, max_tokens, temperature, is_active)
+            SELECT 'Demo Bot', 'Bot de démonstration auto-seedé.',
+                   'Tu es un assistant utile et concis. Réponds en français.',
+                   'Bonjour ! Pose-moi une question pour commencer.',
+                   @demo_client_id, @llm_provider_id, @embed_provider_id, 4000, 0.70, 1
+            WHERE NOT EXISTS (SELECT 1 FROM platform_bot WHERE bot_name = 'Demo Bot' AND client_id = @demo_client_id);
+
+          SET @demo_bot_id = (SELECT bot_id FROM platform_bot WHERE bot_name = 'Demo Bot' AND client_id = @demo_client_id);
+
+          -- 9. Demo Dataset.
+          INSERT INTO platform_dataset
+            (dataset_name, dataset_description, embed_provider_id, llm_provider_id, client_id)
+            SELECT 'Demo Dataset', 'Dataset de démonstration auto-seedé.',
+                   @embed_provider_id, @llm_provider_id, @demo_client_id
+            WHERE NOT EXISTS (SELECT 1 FROM platform_dataset WHERE dataset_name = 'Demo Dataset' AND client_id = @demo_client_id);
+
+          SET @demo_dataset_id = (SELECT dataset_id FROM platform_dataset WHERE dataset_name = 'Demo Dataset' AND client_id = @demo_client_id);
+
+          -- 10. Link the Demo Bot to the Demo Dataset (RAG active by default on the test bench).
+          INSERT IGNORE INTO platform_bot_dataset (bot_id, dataset_id)
+            VALUES (@demo_bot_id, @demo_dataset_id);
+
+          -- 10. Demo Model wrappers — one per provider (LLM + Embedding).
+          INSERT INTO platform_model (client_id, provider_id)
+            SELECT @demo_client_id, @llm_provider_id
+            WHERE NOT EXISTS (
+                SELECT 1 FROM platform_model
+                WHERE client_id = @demo_client_id AND provider_id = @llm_provider_id
+            );
+          INSERT INTO platform_model (client_id, provider_id)
+            SELECT @demo_client_id, @embed_provider_id
+            WHERE NOT EXISTS (
+                SELECT 1 FROM platform_model
+                WHERE client_id = @demo_client_id AND provider_id = @embed_provider_id
+            );
+
+          SET @demo_model_id = (
+              SELECT model_id FROM platform_model
+              WHERE client_id = @demo_client_id AND provider_id = @llm_provider_id LIMIT 1
+          );
+          SET @demo_embed_model_id = (
+              SELECT model_id FROM platform_model
+              WHERE client_id = @demo_client_id AND provider_id = @embed_provider_id LIMIT 1
+          );
+
+          -- 11. Demo Vision wrapper on the LLM provider.
+          INSERT INTO platform_vision (vision_title, vision_description, provider_id, client_id)
+            SELECT 'Demo Vision', 'Vision/OCR de démonstration auto-seedé.', @llm_provider_id, @demo_client_id
+            WHERE NOT EXISTS (SELECT 1 FROM platform_vision WHERE vision_title = 'Demo Vision' AND client_id = @demo_client_id);
+
+          SET @demo_vision_id = (SELECT vision_id FROM platform_vision WHERE vision_title = 'Demo Vision' AND client_id = @demo_client_id);
+
+          -- 12. Demo Decision Tree.
+          INSERT INTO platform_decision_tree (tree_name, tree_description, client_id, welcome_message, end_message)
+            SELECT 'Demo Decision Tree', 'Arbre de décision de démonstration auto-seedé.',
+                   @demo_client_id, 'Bienvenue dans la démo.', 'Merci, à bientôt.'
+            WHERE NOT EXISTS (SELECT 1 FROM platform_decision_tree WHERE tree_name = 'Demo Decision Tree' AND client_id = @demo_client_id);
+
+          SET @demo_tree_id = (SELECT id_decision_tree FROM platform_decision_tree WHERE tree_name = 'Demo Decision Tree' AND client_id = @demo_client_id);
+
+          -- 13. Demo Pipeline.
+          INSERT INTO platform_pipeline (name, description, max_concurrent_workers, id_client)
+            SELECT 'Demo Pipeline', 'Pipeline de démonstration auto-seedé.', 1, @demo_client_id
+            WHERE NOT EXISTS (SELECT 1 FROM platform_pipeline WHERE name = 'Demo Pipeline' AND id_client = @demo_client_id);
+
+          SET @demo_pipeline_id = (SELECT id_pipeline FROM platform_pipeline WHERE name = 'Demo Pipeline' AND id_client = @demo_client_id);
+
+          -- 14. Subscriptions — make every demo resource accessible to the demo client.
+          INSERT IGNORE INTO platform_subscription (id_client, resource_type, resource_id, status) VALUES
+            (@demo_client_id, 'BOT',           CAST(@demo_bot_id AS CHAR),       'active'),
+            (@demo_client_id, 'DATASET',       CAST(@demo_dataset_id AS CHAR),   'active'),
+            (@demo_client_id, 'MODEL',         CAST(@demo_model_id AS CHAR),     'active'),
+            (@demo_client_id, 'MODEL',         CAST(@demo_embed_model_id AS CHAR), 'active'),
+            (@demo_client_id, 'VISION',        CAST(@demo_vision_id AS CHAR),    'active'),
+            (@demo_client_id, 'DECISION_TREE', CAST(@demo_tree_id AS CHAR),      'active'),
+            (@demo_client_id, 'PIPELINE',      CAST(@demo_pipeline_id AS CHAR),  'active');
+
+          -- 15. Pipeline version — START → MODEL (LLM node on the demo provider) → END.
+          --      Non-trivial flow so the pipeline exercises a real LLM call (load tests).
+          INSERT INTO platform_pipeline_version
+            (id_pipeline, version_name, description, flow, is_current, input_schema)
+            SELECT @demo_pipeline_id, 'v1', 'Version initiale auto-seedée',
+                   CONCAT('{"rootNodeId":"start","nodes":{"start":{"id":"start","type":"START","data":{},"x":0,"y":0},"model1":{"id":"model1","type":"MODEL","data":{"provider":"', @llm_provider_id, '","prompt":"Réponds en une phrase."},"x":100,"y":0},"end":{"id":"end","type":"END","data":{},"x":200,"y":0}},"edges":[{"source":"start","sourcePort":"output","target":"model1","targetPort":"input"},{"source":"model1","sourcePort":"output","target":"end","targetPort":"input"}]}'),
+                   1, '{"type":"object","properties":{}}'
+            WHERE NOT EXISTS (
+                SELECT 1 FROM platform_pipeline_version
+                WHERE id_pipeline = @demo_pipeline_id AND version_name = 'v1'
+            );
+
+          -- 16. Decision Tree root node — single welcome node with no transitions.
+          INSERT INTO platform_decision_node
+            (tree_id, node_title, show_back_button, content)
+            SELECT @demo_tree_id, 'Accueil', 0,
+                   '<p>Bienvenue dans la démo de l''arbre de décision !</p>'
+            WHERE NOT EXISTS (
+                SELECT 1 FROM platform_decision_node WHERE tree_id = @demo_tree_id
+            );
+        SQL
+    restart: "no"
+
+  # One-shot — builds the exploded Lutece webapp into ./target/lutece (the bind
+  # mount served by liberty). Dependencies come from the Lutece repositories via
+  # docker/maven-settings.xml (parent poms and lutece-maven-plugin are not on
+  # Maven Central). The named m2-cache volume makes subsequent builds fast.
+  # Final chown hands ./target back to the host user (the build runs as root).
+  webapp-build:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - m2-cache:/root/.m2
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mvn -B -s docker/maven-settings.xml clean lutece:exploded
+        && chown -R $$(stat -c '%u:%g' pom.xml) target
+    restart: "no"
+
+  # One-shot — activates every discovered plugin before Liberty starts.
+  # Lutece tracks plugin activation in WEB-INF/plugins/plugins.dat (normally done
+  # plugin by plugin in the BO ManagePlugins screen); the build wipes it, so it
+  # is regenerated on every `up`.
+  plugins-init:
+    image: busybox:1.36
+    depends_on:
+      webapp-build:
+        condition: service_completed_successfully
+    volumes:
+      - ./target/lutece/WEB-INF/plugins:/plugins
+    command: ["sh", "-c", "cd /plugins && ls *.xml | sed 's/\\.xml$$/.installed=1/' > plugins.dat && echo \"plugins.dat: $$(wc -l < plugins.dat) plugins activated\""]
+    restart: "no"
+
+  elasticsearch:
+    image: elasticsearch:8.16.1
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q '\"status\":\"\\(green\\|yellow\\)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"   # Jaeger UI
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    depends_on:
+      - jaeger
+    ports:
+      - "4317:4317"
+
+  # Open Liberty 25 (Jakarta EE 10), official image. @BlockingIO runs on a bounded platform
+  # pool (no concurrent-3.1); the code stays portable, only server.xml carries the sizing.
+  liberty:
+    image: openliberty/open-liberty:full-java21-openj9-ubi-minimal
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      plugins-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9090 && printf 'GET /lutece/ HTTP/1.0\r\n\r\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./target/lutece:/config/apps/lutece.war
+      - ./src/main/liberty/config/server.xml:/config/server.xml:ro
+      - ./src/main/liberty/config/server.env:/config/server.env:ro
+      - ./src/main/liberty/config/jvm.options:/config/jvm.options:ro
+      - ./src/main/liberty/config/bootstrap.properties:/config/bootstrap.properties:ro
+
+volumes:
+  mariadb-data:
+  es-data:
+  m2-cache:

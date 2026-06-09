@@ -1,0 +1,27 @@
+<#if user?has_content>
+<#assign userNameGiven = user.getUserInfo('user.name.given') >
+<#assign userNameFamily = user.getUserInfo('user.name.family') >
+<#if userNameGiven?has_content || userNameFamily?has_content>
+<#assign labelUserName = userNameGiven + ' ' + userNameFamily >
+<#else>
+<#assign userBusinessMail = user.getUserInfo('user.business-info.online.email') >
+<#assign userHomeMail = user.getUserInfo('user.home-info.online.email') >
+<#if userBusinessMail?has_content><#assign labelUserName = userBusinessMail ><#else><#assign labelUserName = userHomeMail ></#if>
+</#if>
+<div class="dropdown">
+    <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        ${labelUserName}
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+            <a class="dropdown-item" href="${url_dologout}">
+                <i class="ti ti-logout me-1"></i>#i18n{mylutece.user_login_include.labelLogout}
+            </a>
+        </li>
+    </ul>
+</div>
+<#else>
+<a class="btn btn-outline-secondary" href="${url_dologin}">
+    <i class="ti ti-login me-1"></i>#i18n{mylutece.user_login_include.labelButton}
+</a>
+</#if>

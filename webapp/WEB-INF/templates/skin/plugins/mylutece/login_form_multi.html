@@ -1,0 +1,103 @@
+<div class="py-5 text-center">
+    <h1 class="mb-3">#i18n{mylutece.xpage.login_form.pageTitle}</h1>
+    <p class="lead text-secondary mb-4">Connectez-vous pour acc&eacute;der &agrave; votre espace personnel</p>
+
+    <div class="mx-auto" style="max-width:24rem">
+        <div class="card">
+            <div class="card-body">
+                <#if list_authentications??>
+                    <#if error_message?? && error_message != ''>
+                    <div class="alert alert-danger mb-4">
+                        ${error_message!}<#if error_details?? && error_details !=''><br/>${error_detail!}</#if>
+                    </div>
+                    </#if>
+
+                    <form method="post" action="${url_dologin}" class="text-start">
+                        <input type="hidden" name="page" value="mylutece">
+                        <input type="hidden" name="action" value="dologin">
+                        <input type="hidden" name="token" value="${token}">
+
+                        <#list list_authentications as authentication>
+                            <#if authentication.delegatedAuthentication>
+                            <a href="${url_dologin}?page=mylutece&action=dologin&auth_provider=${authentication.name}" class="btn btn-outline-secondary w-100 mb-2">
+                                <img src="${authentication.iconUrl}" title="${authentication.authServiceName}" alt="${authentication.authServiceName}" height="20" class="me-2">
+                                Se connecter avec ${authentication.authServiceName}
+                            </a>
+                            </#if>
+                        </#list>
+
+                        <#assign bHasInternalAuth = false />
+                        <#assign lostLoginUrl='' />
+                        <#assign lostPasswordUrl='' />
+
+                        <#if list_authentications?size != 1>
+                            <#list list_authentications as authentication>
+                            <#if !authentication.externalAuthentication && !authentication.delegatedAuthentication>
+                                <#if !bHasInternalAuth><#assign bHasInternalAuth = true /></#if>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="auth_provider" id="auth_${authentication.name}" value="${authentication.name}" <#if auth_provider?has_content && auth_provider = authentication.name>checked</#if>>
+                                    <label class="form-check-label" for="auth_${authentication.name}">${authentication.authServiceName}</label>
+                                </div>
+                            </#if>
+                            </#list>
+                        <#else>
+                            <#list list_authentications as authentication>
+                                <#if !authentication.externalAuthentication && !authentication.delegatedAuthentication>
+                                    <#if !bHasInternalAuth><#assign bHasInternalAuth = true /></#if>
+                                    <input type="hidden" name="auth_provider" value="${authentication.name}" />
+                                    <#assign lostPasswordUrl=authentication.getLostPasswordPageUrl() />
+                                    <#assign lostLoginUrl=authentication.getLostLoginPageUrl() />
+                                </#if>
+                            </#list>
+                        </#if>
+
+                        <#if bHasInternalAuth>
+                            <#if list_authentications?size != 1>
+                                <hr class="my-3">
+                            </#if>
+
+                            <div class="mb-3">
+                                <label for="username" class="form-label">#i18n{mylutece.xpage.login_form.labelAccessCode}</label>
+                                <input type="text" class="form-control" name="username" id="username" required autofocus>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="password" class="form-label">#i18n{mylutece.xpage.login_form.labelPassword}</label>
+                                <input type="password" class="form-control" name="password" id="password" required>
+                            </div>
+
+                            <#if is_active_captcha>
+                            <div class="mb-3">${captcha}</div>
+                            </#if>
+
+                            <button class="btn btn-primary w-100 mb-3" type="submit">
+                                <i class="ti ti-login me-1"></i>#i18n{mylutece.xpage.login_form.labelButton}
+                            </button>
+
+                            <#if url_new_account?has_content>
+                            <div class="text-center mb-3">
+                                <p class="text-secondary small mb-2">#i18n{mylutece.xpage.login_form.labelNewAccount}</p>
+                                <a href="${url_new_account}" class="btn btn-outline-secondary w-100">
+                                    <i class="ti ti-user-plus me-1"></i>#i18n{mylutece.xpage.login_form.labelButtonCreateAccount}
+                                </a>
+                            </div>
+                            </#if>
+
+                            <div class="text-center small">
+                                <#if lostPasswordUrl??>
+                                    <a href="${lostPasswordUrl!}" class="text-secondary">#i18n{mylutece.xpage.login_form.labelButtonLostPassword}</a>
+                                </#if>
+                                <#if lostPasswordUrl?? && lostLoginUrl??>
+                                    <span class="text-secondary mx-2">|</span>
+                                </#if>
+                                <#if lostLoginUrl??>
+                                    <a href="${lostLoginUrl!}" class="text-secondary">#i18n{mylutece.xpage.login_form.labelButtonLostLogin}</a>
+                                </#if>
+                            </div>
+                        </#if>
+                    </form>
+                </#if>
+            </div>
+        </div>
+    </div>
+</div>

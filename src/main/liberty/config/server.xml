@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<server description="Lutece AI platform — Open Liberty 25 / Jakarta EE 10">
+
+    <featureManager>
+        <!-- Jakarta EE 10 (Open Liberty 25). No concurrent-3.1: @BlockingIO falls back to a
+             bounded platform pool via the concurrencyPolicy. The code (concurrent/blockingIO
+             lookup) stays portable, only this server.xml carries the sizing. -->
+        <feature>servlet-6.0</feature>
+        <feature>pages-3.1</feature>
+        <feature>cdi-4.0</feature>
+        <feature>jndi-1.0</feature>
+        <feature>jdbc-4.2</feature>
+        <feature>persistence-3.1</feature>
+        <feature>beanValidation-3.0</feature>
+        <feature>concurrent-3.0</feature>
+        <feature>restfulWS-3.1</feature>
+        <feature>jsonb-3.0</feature>
+        <feature>xmlBinding-4.0</feature>
+        <feature>mail-2.1</feature>
+
+        <platform>microProfile-6.1</platform>
+        <feature>mpConfig</feature>
+        <feature>mpTelemetry</feature>
+        <feature>mpHealth</feature>
+        <feature>mpFaultTolerance</feature>
+
+        <feature>localConnector-1.0</feature>
+    </featureManager>
+
+    <variable defaultValue="9090" name="http.port"/>
+    <variable defaultValue="9443" name="https.port"/>
+
+    <applicationManager autoExpand="true"/>
+    <httpEndpoint host="*" httpPort="${http.port}" httpsPort="${https.port}" id="defaultHttpEndpoint"/>
+
+    <application context-root="lutece" location="lutece.war" name="lutece" type="war">
+        <classloader apiTypeVisibility="+third-party"/>
+    </application>
+    <applicationMonitor dropinsEnabled="false" updateTrigger="disabled"/>
+
+    <library id="jdbcLib">
+        <fileset dir="/config/apps/lutece.war/WEB-INF/lib/" includes="mysql-connector*.jar"/>
+    </library>
+
+    <variable defaultValue="lutece" name="portal.user"/>
+    <variable defaultValue="lutece" name="portal.password"/>
+    <variable defaultValue="lutece" name="portal.dbname"/>
+    <variable defaultValue="mariadb" name="portal.serverName"/>
+    <variable defaultValue="3306" name="portal.port"/>
+
+    <dataSource jndiName="jdbc/portal">
+        <jdbcDriver libraryRef="jdbcLib"
+                    javax.sql.DataSource="com.mysql.cj.jdbc.MysqlDataSource"
+                    javax.sql.ConnectionPoolDataSource="com.mysql.cj.jdbc.MysqlConnectionPoolDataSource"/>
+        <properties databaseName="${portal.dbname}" password="${portal.password}"
+                    portNumber="${portal.port}" serverName="${portal.serverName}"
+                    user="${portal.user}"/>
+        <connectionManager maxPoolSize="200"/>
+    </dataSource>
+
+    <contextService id="LuteceContextService">
+        <jeeMetadataContext/>
+        <securityContext/>
+        <classification context="ALL_REMAINING"/>
+    </contextService>
+
+    <!-- BlockingIO: EE 10 without virtual threads → bounded platform pool. -->
+    <managedExecutorService jndiName="concurrent/blockingIO"
+                            contextServiceRef="LuteceContextService">
+        <concurrencyPolicy max="100" maxQueueSize="500"/>
+    </managedExecutorService>
+
+    <managedExecutorService jndiName="concurrent/orchestration"
+                            contextServiceRef="LuteceContextService">
+        <concurrencyPolicy max="16" maxQueueSize="100" maxPolicy="strict"/>
+    </managedExecutorService>
+
+    <managedScheduledExecutorService jndiName="concurrent/scheduler"
+                                     contextServiceRef="LuteceContextService">
+        <concurrencyPolicy max="4" maxQueueSize="50" maxPolicy="strict"/>
+    </managedScheduledExecutorService>
+
+</server>

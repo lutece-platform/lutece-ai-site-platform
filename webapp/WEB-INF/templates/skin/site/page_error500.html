@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="${user_context_language!'fr'}" data-bs-theme="auto">
+<head>
+<script>(()=>{const s=localStorage.getItem('theme');const t=s||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-bs-theme',s==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):t)})();</script>
+<base href="${base_url}">
+<title>Erreur 500 - Erreur technique</title>
+<meta charset="${encoding!'UTF-8'}">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="shortcut icon" type="image/x-icon" href="favicon.svg"/>
+<link href="css/tabler-icons.min.css" rel="stylesheet">
+<link href="css/macroui.css" rel="stylesheet">
+</head>
+<body class="d-flex align-items-center min-vh-100 p-4">
+<div class="container" style="max-width:28rem">
+  <div class="card">
+    <div class="card-body p-4 text-center">
+      <a href="jsp/site/Portal.jsp?page=platform" class="d-inline-block mb-4">
+        <img src="images/platform.svg" alt="Lutece AI platform" height="28">
+      </a>
+      <h2 class="fw-bold mb-3">#i18n{portal.util.error500.title}</h2>
+      <p class="text-secondary mb-4">#i18n{portal.util.error500.text}</p>
+      <#if error_cause??>
+        <div class="alert alert-danger mb-4">
+          <i class="ti ti-alert-circle me-2"></i>${error_cause}
+        </div>
+      </#if>
+      <a href="./" class="btn btn-primary">#i18n{portal.util.labelBackHome}</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>

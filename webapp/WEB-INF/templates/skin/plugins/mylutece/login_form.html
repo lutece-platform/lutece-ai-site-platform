@@ -1,0 +1,55 @@
+<div class="py-5 text-center">
+    <h1 class="mb-3">#i18n{mylutece.xpage.login_form.pageTitle}</h1>
+    <p class="lead text-secondary mb-4">Connectez-vous pour acc&eacute;der &agrave; votre espace personnel</p>
+
+    <div class="mx-auto" style="max-width:24rem">
+        <div class="card">
+            <div class="card-body">
+                <#if error_message?? && error_message != ''>
+                    <div class="alert alert-danger mb-4">
+                        ${error_message}<#if error_detail?? && error_detail != ''><br/>${error_detail}</#if>
+                    </div>
+                </#if>
+
+                <form method="post" action="${url_dologin}" class="text-start">
+                    <input type="hidden" name="page" value="mylutece" />
+                    <input type="hidden" name="action" value="dologin" />
+                    <input type="hidden" name="token" value="${token}" />
+
+                    <div class="mb-3">
+                        <label for="username" class="form-label">#i18n{mylutece.xpage.login_form.labelAccessCode}</label>
+                        <input type="text" class="form-control" name="username" id="username" required autofocus>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">#i18n{mylutece.xpage.login_form.labelPassword}</label>
+                        <input type="password" class="form-control" name="password" id="password" required>
+                    </div>
+
+                    <#if is_active_captcha>
+                    <div class="mb-3">${captcha}</div>
+                    </#if>
+
+                    <button class="btn btn-primary w-100 mb-3" type="submit">
+                        <i class="ti ti-login me-1"></i>#i18n{mylutece.xpage.login_form.labelButton}
+                    </button>
+
+                    <#if url_new_account?has_content>
+                    <div class="text-center mb-3">
+                        <p class="text-secondary small mb-2">Pas encore de compte ?</p>
+                        <a href="${url_new_account}" class="btn btn-outline-secondary w-100">
+                            <i class="ti ti-user-plus me-1"></i>#i18n{mylutece.xpage.login_form.labelButtonCreateAccount}
+                        </a>
+                    </div>
+                    </#if>
+
+                    <div class="text-center small">
+                        <a href="jsp/site/Portal.jsp?page=mylutecedatabase&action=lostPassword" class="text-secondary">Mot de passe oubli&eacute; ?</a>
+                        <span class="text-secondary mx-2">|</span>
+                        <a href="jsp/site/Portal.jsp?page=mylutecedatabase&action=lostLogin" class="text-secondary">Identifiant oubli&eacute; ?</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

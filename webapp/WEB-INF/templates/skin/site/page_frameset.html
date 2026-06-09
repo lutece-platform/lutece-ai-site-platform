@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="${user_context_language}" data-bs-theme="auto">
+<head>
+<script>
+(()=>{const s=localStorage.getItem('theme');const t=s||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-bs-theme',s==='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):t)})();
+</script>
+<base href="${base_url}">
+<title>${favourite} - ${page_name}</title>
+<meta http-equiv="x-ua-compatible" content="IE=edge">
+<meta charset="${encoding}">
+<meta http-equiv="Content-Type" content="text/html">
+<meta name="author" content="${meta_author}">
+<meta name="copyright" content="${meta_copyright}">
+<meta name="keywords" content="${meta_keywords}">
+<meta name="description" content="${meta_description}">
+<meta name="generator" content="${meta_generator}">
+<meta name="DC.Creator" content="${meta_author}">
+<meta name="DC.Rights" content="${meta_copyright}">
+<meta name="DC.Subject" content="${meta_keywords}">
+<meta name="DC.Description" content="${meta_description}">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="shortcut icon" type="image/x-icon" href="favicon.svg"/>
+<link href="css/tabler-icons.min.css" rel="stylesheet">
+<link href="css/macroui.css" rel="stylesheet">
+<meta property="twitter:image" content="${base_url}images/preview.png">
+<meta property="twitter:image:width" content="1200">
+<meta property="twitter:image:height" content="630">
+<meta property="twitter:site" content="@LuteceNews">
+<meta property="twitter:card" content="summary">
+<meta property="twitter:description" content="Anything ?">
+<#if isExtendInstalled?? && isExtendInstalled >
+<#if page_id??>@Extender[${page_id},PAGE,opengraph,{header:true}]@</#if>
+@Extender[ExtendParameteredId,document,opengraph,{header:true}]@
+@Extender[ExtendParameteredId,DIRECTORY_RECORD,opengraph,{header:true}]@
+</#if>
+${extend_meta!}
+${document_meta?default("<!-- No Document Meta -->")}
+${rss?default("<!-- no RSS feed -->")}
+${plugins_css_links}
+${statistical_include_head}
+</head>
+<body class="mu-push-host">
+<div class="mu-app-main">
+<header role="banner">
+${page_header}
+</header>
+${social!}
+${contextinclude!}
+${contextinclude_1!}
+<main role="main">
+<div class="container-xxl py-4">
+<#if page_id?? && isExtendInstalled?? && isExtendInstalled >
+@Extender[${page_id},PAGE,opengraph,{header:false,footer:false}]@
+@Extender[${page_id},PAGE,hit,{show:true}]@
+@Extender[${page_id},PAGE,rating,{show:"all"}]@
+@Extender[${page_id},PAGE,actionbar]@
+</#if>
+${page_content}
+<#if display_last_modified?? && display_last_modified ><p class="text-end text-secondary small pt-2">#i18n{portal.site.site_property.page.lastModified} ${last_modified!} </p></#if>
+<#if page_id?? && isExtendInstalled?? && isExtendInstalled>
+@Extender[${page_id},PAGE,comment]@
+@Extender[${page_id},PAGE,feedback]@
+</#if>
+</div>
+${contextinclude_2!}
+</main>
+${page_footer}
+<#if page_id?? && isExtendInstalled?? && isExtendInstalled >
+@Extender[${page_id},PAGE,opengraph,{footer:true}]@
+</#if>
+</div>
+<script src="js/bootstrap.bundle.min.js"></script>
+<script src="js/macroui.umd.js"></script>
+<script>document.addEventListener('DOMContentLoaded',function(){document.querySelectorAll('.offcanvas[data-mu-push-offset]').forEach(function(o){if(o.parentNode!==document.body)document.body.appendChild(o)});MacroUI.MacroSelect.init();MacroUI.MacroPush.init()})</script>
+${plugins_javascript_links}
+${statistical_include}
+</body>
+</html>

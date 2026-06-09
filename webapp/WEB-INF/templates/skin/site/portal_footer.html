@@ -1,0 +1,46 @@
+<div class="modal fade" id="lutece-modal" tabindex="-1" aria-labelledby="lutece-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="lutece-modal-title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="lutece-modal-body">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">#i18n{portal.util.labelClose}</button>
+      </div>
+    </div>
+  </div>
+</div>
+<#noparse>
+<script>
+function loadModalContent(url, body, sel) {
+    fetch(url)
+        .then(r => r.text())
+        .then(html => {
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            const content = div.querySelector(sel);
+            if (content) body.innerHTML = content.innerHTML;
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('click', function(e) {
+        const trigger = e.target.closest('[data-modal-target="#lutece-modal"]');
+        if (!trigger) return;
+        e.preventDefault();
+        const modal = document.getElementById('lutece-modal');
+        const title = trigger.getAttribute('data-modal-title') || '';
+        const url = trigger.getAttribute('href');
+        modal.querySelector('#lutece-modal-title').textContent = title;
+        const body = modal.querySelector('#lutece-modal-body');
+        body.innerHTML = '';
+        loadModalContent(url, body, '.container-xxl');
+        var bsModal = bootstrap.Modal.getOrCreateInstance(modal);
+        bsModal.show();
+    });
+});
+</script>
+</#noparse>

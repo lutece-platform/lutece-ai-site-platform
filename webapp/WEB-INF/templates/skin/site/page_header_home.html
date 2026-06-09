@@ -1,0 +1,77 @@
+<nav class="navbar navbar-expand-lg sticky-top">
+  <div class="container-xxl">
+    <a class="navbar-brand fw-bold" href="jsp/site/Portal.jsp?page=platform">
+      <img src="images/platform.svg" alt="Lutece AI platform" height="24" data-logo-brand>
+    </a>
+    <button class="btn btn-outline-secondary d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#muNavbar" aria-controls="muNavbar" aria-expanded="false" aria-label="Toggle navigation">
+      <i class="ti ti-menu-2"></i>
+    </button>
+    <div class="collapse navbar-collapse" id="muNavbar">
+      <ul class="navbar-nav nav-pills mx-auto">
+        <li class="nav-item">
+          <a class="nav-link" href="jsp/site/Portal.jsp">Accueil</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="jsp/site/Portal.jsp?page=platform">Clients</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" href="https://multiwiki.apps.paris.mdp/multiwiki/jsp/site/Portal.jsp?page=wiki&view=viewBook&book=plateforme-AI" target="_blank" rel="noopener noreferrer">Wiki</a>
+        </li>
+      </ul>
+      <div class="d-flex align-items-center gap-2">
+        ${pageinclude_userlogin?default("<!-- No myLutece Authentication plugin installed -->")}
+        <div class="dropdown" id="muThemeDropdown">
+          <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="ti ti-device-desktop"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" data-theme="light"><i class="ti ti-sun me-2"></i>Light</a></li>
+            <li><a class="dropdown-item" href="#" data-theme="dark"><i class="ti ti-moon me-2"></i>Dark</a></li>
+            <li><a class="dropdown-item active" href="#" data-theme="auto"><i class="ti ti-device-desktop me-2"></i>Auto</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var currentUrl = window.location.search;
+    document.querySelectorAll('#muNavbar .nav-link:not(.dropdown-toggle)').forEach(function(link) {
+        var href = link.getAttribute('href');
+        if (!href) return;
+        if (currentUrl === '' || currentUrl === '?') {
+            if (href.indexOf('?') === -1) link.classList.add('active');
+        } else if (href.indexOf('?') !== -1 && currentUrl.indexOf(href.split('?')[1].split('&')[0]) !== -1) {
+            link.classList.add('active');
+        }
+    });
+    function updateLogo() {
+        var isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        document.querySelectorAll('[data-logo-brand]').forEach(function(img) {
+            img.src = isDark ? 'images/platform-dark.svg' : 'images/platform.svg';
+        });
+    }
+    var themeIcons = { light: 'ti-sun', dark: 'ti-moon', auto: 'ti-device-desktop' };
+    var themeDropdown = document.getElementById('muThemeDropdown');
+    function applyTheme(theme) {
+        localStorage.setItem('theme', theme);
+        var resolved = theme === 'auto' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : theme;
+        document.documentElement.setAttribute('data-bs-theme', resolved);
+        themeDropdown.querySelector('.dropdown-toggle i').className = 'ti ' + themeIcons[theme];
+        themeDropdown.querySelectorAll('.dropdown-item').forEach(function(item) {
+            item.classList.toggle('active', item.dataset.theme === theme);
+        });
+        updateLogo();
+    }
+    if (themeDropdown) {
+        themeDropdown.querySelectorAll('[data-theme]').forEach(function(item) {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                applyTheme(item.dataset.theme);
+            });
+        });
+        applyTheme(localStorage.getItem('theme') || 'auto');
+    }
+});
+</script>
